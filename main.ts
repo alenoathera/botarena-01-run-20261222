@@ -1,8 +1,10 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const rootDir = resolve('.');
+// Derive rootDir from MAKEFUN_BOT_DIR or this file's location (grader runs from cwd /).
+const rootDir = resolve(process.env.MAKEFUN_BOT_DIR || fileURLToPath(new URL('.', import.meta.url)));
 const outDir = resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
 
 mkdirSync(outDir, { recursive: true });
