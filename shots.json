@@ -1,0 +1,22 @@
+[
+  {
+    "name": "1-arena.jpg",
+    "query": "?shot=arena",
+    "description": "Arena view mid-duel at Playing 1 Order 15 with both bids revealed, capacities, scores, and seed/logHash"
+  },
+  {
+    "name": "2-replay.jpg",
+    "query": "?shot=replay",
+    "description": "Replay inspector at Playing 1 Order 12 showing Tie -> Seat A priority and 48px seed + logHash"
+  },
+  {
+    "name": "3-leaderboard.jpg",
+    "query": "?shot=leaderboard",
+    "description": "Round-robin leaderboard across all 6 bots on 5 fixed seeds"
+  },
+  {
+    "name": "4-compare.jpg",
+    "query": "?shot=compare",
+    "description": "Version comparison of Taktik v1 vs Taktik v2 across 3 opponents with compact developer strip"
+  }
+]
