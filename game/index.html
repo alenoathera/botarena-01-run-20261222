@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BotArena — Deterministic Auction Duel</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">BA</div>
+        <div>
+          <h1 class="brand-title">BOTARENA</h1>
+          <p class="brand-sub">Deterministic 30-Order Sealed-Bid Auction Duel</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="BotArena screens">
+        <button class="tab-btn active" data-tab="arena" role="tab" aria-selected="true">Arena</button>
+        <button class="tab-btn" data-tab="replay" role="tab" aria-selected="false">Replay</button>
+        <button class="tab-btn" data-tab="leaderboard" role="tab" aria-selected="false">Leaderboard</button>
+        <button class="tab-btn" data-tab="compare" role="tab" aria-selected="false">Version Comparison</button>
+        <button class="tab-btn" data-tab="developer" role="tab" aria-selected="false">Developer</button>
+      </nav>
+    </header>
+
+    <main class="main-stage">
+      <!-- 1. ARENA SCREEN -->
+      <section id="screen-arena" class="screen active" aria-label="Arena">
+        <div class="control-bar card">
+          <div class="control-group">
+            <label class="field">
+              <span>Bot X (Seat A in P1)</span>
+              <select id="arena-bot-x"></select>
+            </label>
+            <span class="vs-pill">VS</span>
+            <label class="field">
+              <span>Bot Y (Seat B in P1)</span>
+              <select id="arena-bot-y"></select>
+            </label>
+            <label class="field seed-field">
+              <span>Seed</span>
+              <input id="arena-seed" type="text" value="bravo-07" spellcheck="false" />
+            </label>
+            <button id="arena-run-btn" class="btn btn-primary">Run Duel</button>
+          </div>
+
+          <div class="playback-group">
+            <button id="arena-back-btn" class="btn btn-ghost" title="Step back">&#9664; Step</button>
+            <button id="arena-play-btn" class="btn btn-accent">Play</button>
+            <button id="arena-fwd-btn" class="btn btn-ghost" title="Step forward">Step &#9654;</button>
+          </div>
+
+          <div class="hash-cluster" title="Deterministic duel seed and FNV-1a log hash">
+            <div class="hash-item">
+              <span class="meta-label">SEED</span>
+              <span id="arena-seed-display" class="arena-big-id">bravo-07</span>
+            </div>
+            <div class="hash-item">
+              <span class="meta-label">LOG HASH</span>
+              <span id="arena-hash-display" class="arena-big-id accent-mono">00000000</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="playing-banner card">
+          <div class="playing-pill-wrap">
+            <span id="arena-playing-badge" class="playing-badge">PLAYING 1 / 2</span>
+            <span id="arena-swap-note" class="swap-note">Seat A = Taktik v2 (Tie Priority) · Seat B = Ledger Value</span>
+          </div>
+          <div id="arena-match-status" class="match-status">Duel Total: 0 — 0</div>
+        </div>
+
+        <div class="arena-grid">
+          <article id="arena-card-x" class="bot-card card">
+            <div class="bot-card-head">
+              <div>
+                <div id="arena-seat-x" class="seat-badge seat-a">SEAT A · TIE PRIORITY</div>
+                <h2 id="arena-name-x" class="bot-name">Taktik v2</h2>
+                <p id="arena-style-x" class="bot-style">Paced adaptive + endgame spend-down</p>
+              </div>
+              <div class="score-block">
+                <span class="meta-label">PLAYING SCORE</span>
+                <div id="arena-score-x" class="big-score">0</div>
+              </div>
+            </div>
+
+            <div class="cap-section">
+              <div class="cap-row">
+                <span class="meta-label">CAPACITY REMAINING</span>
+                <span id="arena-cap-text-x" class="cap-val">24 / 24</span>
+              </div>
+              <div class="cap-track">
+                <div id="arena-cap-bar-x" class="cap-fill" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div class="bid-reveal" id="arena-bid-box-x">
+              <span class="meta-label">REVEALED BID</span>
+              <div id="arena-bid-x" class="bid-number">—</div>
+              <div id="arena-bid-note-x" class="bid-note">Ready</div>
+            </div>
+
+            <div class="mini-totals">
+              <span>P1: <strong id="arena-p1-x">0</strong></span>
+              <span>P2: <strong id="arena-p2-x">0</strong></span>
+              <span>Duel Total: <strong id="arena-total-x">0</strong></span>
+            </div>
+          </article>
+
+          <article class="order-card card">
+            <div class="order-top">
+              <span id="arena-order-num" class="order-counter">ORDER 1 / 30</span>
+              <span id="arena-orders-left" class="orders-left">30 left in playing</span>
+            </div>
+
+            <div class="order-specs">
+              <div class="spec-box">
+                <span class="meta-label">SIZE</span>
+                <strong id="arena-order-size" class="spec-val">3</strong>
+                <span class="spec-sub">cap units</span>
+              </div>
+              <div class="spec-box">
+                <span class="meta-label">COST FLOOR</span>
+                <strong id="arena-order-cost" class="spec-val">9</strong>
+                <span class="spec-sub">3 × size</span>
+              </div>
+              <div class="spec-box">
+                <span class="meta-label">CEILING</span>
+                <strong id="arena-order-ceiling" class="spec-val">22</strong>
+                <span class="spec-sub">max valid bid</span>
+              </div>
+            </div>
+
+            <div id="arena-outcome-box" class="outcome-box">
+              <div id="arena-outcome-winner" class="outcome-winner">Winner</div>
+              <div id="arena-outcome-reason" class="outcome-reason">Lowest valid bid wins</div>
+            </div>
+
+            <div class="rules-micro">
+              <strong>Rules:</strong> 30 orders/playing (size 1–5, ceiling 8–28, cap 24). Valid bid: integer &gt; 3×size, &le; ceiling, capacity &ge; size. Lowest wins (Tie &rarr; Seat A priority). Winner earns bid &minus; cost. 2 playings, seats swapped.
+            </div>
+          </article>
+
+          <article id="arena-card-y" class="bot-card card">
+            <div class="bot-card-head">
+              <div>
+                <div id="arena-seat-y" class="seat-badge seat-b">SEAT B</div>
+                <h2 id="arena-name-y" class="bot-name">Ledger Value</h2>
+                <p id="arena-style-y" class="bot-style">Profit-per-capacity threshold</p>
+              </div>
+              <div class="score-block">
+                <span class="meta-label">PLAYING SCORE</span>
+                <div id="arena-score-y" class="big-score">0</div>
+              </div>
+            </div>
+
+            <div class="cap-section">
+              <div class="cap-row">
+                <span class="meta-label">CAPACITY REMAINING</span>
+                <span id="arena-cap-text-y" class="cap-val">24 / 24</span>
+              </div>
+              <div class="cap-track">
+                <div id="arena-cap-bar-y" class="cap-fill" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div class="bid-reveal" id="arena-bid-box-y">
+              <span class="meta-label">REVEALED BID</span>
+              <div id="arena-bid-y" class="bid-number">—</div>
+              <div id="arena-bid-note-y" class="bid-note">Ready</div>
+            </div>
+
+            <div class="mini-totals">
+              <span>P1: <strong id="arena-p1-y">0</strong></span>
+              <span>P2: <strong id="arena-p2-y">0</strong></span>
+              <span>Duel Total: <strong id="arena-total-y">0</strong></span>
+            </div>
+          </article>
+        </div>
+
+        <div class="timeline-card card">
+          <div class="timeline-head">
+            <span class="meta-label">30-ORDER TIMELINE (CLICK ANY ORDER TO JUMP TO REPLAY)</span>
+            <div id="arena-timeline-legend" class="timeline-legend">
+              <span class="leg-item"><i class="leg-swatch leg-x"></i><span id="leg-name-x">Bot X</span></span>
+              <span class="leg-item"><i class="leg-swatch leg-y"></i><span id="leg-name-y">Bot Y</span></span>
+              <span class="leg-item"><i class="leg-swatch leg-tie"></i>Tie-break</span>
+              <span class="leg-item"><i class="leg-swatch leg-unfilled"></i>Unfilled</span>
+            </div>
+            <div class="playing-switch">
+              <button id="arena-p1-switch" class="mini-btn active">Playing 1</button>
+              <button id="arena-p2-switch" class="mini-btn">Playing 2 (Swapped)</button>
+            </div>
+          </div>
+          <div id="arena-timeline" class="timeline-strip"></div>
+        </div>
+      </section>
+
+      <!-- 2. REPLAY SCREEN -->
+      <section id="screen-replay" class="screen" aria-label="Replay">
+        <div class="replay-hero card">
+          <div class="replay-id-block">
+            <span class="meta-label">REPLAY SEED</span>
+            <div id="replay-seed-big" class="replay-huge-text">bravo-07</div>
+          </div>
+          <div class="replay-id-block">
+            <span class="meta-label">DUEL LOG HASH (FNV-1A)</span>
+            <div id="replay-hash-big" class="replay-huge-text accent-mono">00000000</div>
+          </div>
+          <div class="replay-match-meta">
+            <div id="replay-matchup-label" class="replay-matchup">Taktik v2 vs Ledger Value</div>
+            <div id="replay-final-label" class="replay-final">Final: 117 — 109 (Taktik v2 wins)</div>
+          </div>
+        </div>
+
+        <div class="control-bar card">
+          <div class="control-group">
+            <label class="field">
+              <span>Bot X</span>
+              <select id="replay-bot-x"></select>
+            </label>
+            <label class="field">
+              <span>Bot Y</span>
+              <select id="replay-bot-y"></select>
+            </label>
+            <label class="field seed-field">
+              <span>Seed</span>
+              <input id="replay-seed" type="text" value="bravo-07" spellcheck="false" />
+            </label>
+            <button id="replay-load-btn" class="btn btn-primary">Load Replay</button>
+          </div>
+
+          <div class="playback-group">
+            <button id="replay-prev-btn" class="btn btn-ghost">&#9664; Prev</button>
+            <span id="replay-step-label" class="step-pill">P1 · Order 12/30</span>
+            <button id="replay-next-btn" class="btn btn-ghost">Next &#9654;</button>
+          </div>
+        </div>
+
+        <div class="replay-slider-row card">
+          <div class="playing-switch">
+            <button id="replay-p1-btn" class="mini-btn active">Playing 1 (X=Seat A)</button>
+            <button id="replay-p2-btn" class="mini-btn">Playing 2 (Y=Seat A)</button>
+          </div>
+          <input id="replay-slider" class="replay-slider" type="range" min="0" max="59" value="0" />
+          <div id="replay-timeline" class="timeline-strip compact"></div>
+        </div>
+
+        <div class="replay-grid">
+          <article id="replay-seat-a-card" class="replay-seat card">
+            <div class="bot-card-head">
+              <div>
+                <span class="seat-badge seat-a">SEAT A · TIE PRIORITY</span>
+                <h3 id="replay-name-a" class="bot-name">Taktik v2</h3>
+              </div>
+              <div class="score-block">
+                <span class="meta-label">SCORE</span>
+                <div id="replay-score-a" class="big-score">16</div>
+              </div>
+            </div>
+            <div class="replay-bid-line">
+              <span class="meta-label">SUBMITTED BID</span>
+              <strong id="replay-bid-a" class="replay-bid-val">19</strong>
+              <span id="replay-valid-a" class="valid-pill valid">Valid bid</span>
+            </div>
+            <div class="replay-cap-line">
+              <span>Capacity: <strong id="replay-cap-a">20 &rarr; 15</strong> / 24</span>
+              <span>Score delta: <strong id="replay-delta-a">+4</strong></span>
+            </div>
+          </article>
+
+          <article class="replay-center card">
+            <div class="order-top">
+              <span id="replay-order-badge" class="order-counter">PLAYING 1 · ORDER 12 / 30</span>
+            </div>
+            <div class="order-specs">
+              <div class="spec-box">
+                <span class="meta-label">SIZE</span>
+                <strong id="replay-size" class="spec-val">5</strong>
+              </div>
+              <div class="spec-box">
+                <span class="meta-label">COST FLOOR</span>
+                <strong id="replay-cost" class="spec-val">15</strong>
+              </div>
+              <div class="spec-box">
+                <span class="meta-label">CEILING</span>
+                <strong id="replay-ceiling" class="spec-val">25</strong>
+              </div>
+            </div>
+            <div id="replay-outcome-box" class="outcome-box">
+              <div id="replay-winner-line" class="outcome-winner">Seat A wins (+4 pts)</div>
+              <div id="replay-reason-line" class="outcome-reason">Tie &rarr; Seat A priority</div>
+            </div>
+          </article>
+
+          <article id="replay-seat-b-card" class="replay-seat card">
+            <div class="bot-card-head">
+              <div>
+                <span class="seat-badge seat-b">SEAT B</span>
+                <h3 id="replay-name-b" class="bot-name">Ledger Value</h3>
+              </div>
+              <div class="score-block">
+                <span class="meta-label">SCORE</span>
+                <div id="replay-score-b" class="big-score">39</div>
+              </div>
+            </div>
+            <div class="replay-bid-line">
+              <span class="meta-label">SUBMITTED BID</span>
+              <strong id="replay-bid-b" class="replay-bid-val">19</strong>
+              <span id="replay-valid-b" class="valid-pill valid">Valid bid</span>
+            </div>
+            <div class="replay-cap-line">
+              <span>Capacity: <strong id="replay-cap-b">8 &rarr; 8</strong> / 24</span>
+              <span>Score delta: <strong id="replay-delta-b">+0</strong></span>
+            </div>
+          </article>
+        </div>
+
+        <div id="replay-duel-bar" class="card rules-summary-card replay-duel-bar">
+          <span id="replay-playing-breakdown">Playing 1: 62 — 54 · Playing 2 (Seats Swapped): 55 — 55</span>
+          <span id="replay-hash-verified" class="verified-tag">Deterministic FNV-1a Hash Verified</span>
+        </div>
+      </section>
+
+      <!-- 3. LEADERBOARD SCREEN -->
+      <section id="screen-leaderboard" class="screen" aria-label="Leaderboard">
+        <div class="section-head card">
+          <div>
+            <h2>Round-Robin League Standings</h2>
+            <p id="leaderboard-subtitle" class="muted-note">
+              All 6 bots · every pair plays both seat orders on 5 fixed seeds: alpha-01, bravo-07, cobalt-19, delta-42, ember-88 (3 pts Win · 1 pt Draw · 0 pts Loss).
+            </p>
+          </div>
+          <div class="league-stats-pill" id="leaderboard-meta">75 Duels · 150 Playings</div>
+        </div>
+
+        <div class="card table-card">
+          <table class="data-table" id="leaderboard-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Bot</th>
+                <th>Style</th>
+                <th class="num">W</th>
+                <th class="num">D</th>
+                <th class="num">L</th>
+                <th class="num">League Pts</th>
+                <th class="num">Avg Score / Duel</th>
+                <th class="num">Total Score</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card rules-summary-card">
+          <strong>Scoring &amp; Tie-Break:</strong> Standings sort by League Points descending, then Average Score per 2-playing duel descending. Each duel runs 30 orders twice (seats swapped in Playing 2, capacity reset to 24).
+        </div>
+      </section>
+
+      <!-- 4. VERSION COMPARISON SCREEN -->
+      <section id="screen-compare" class="screen" aria-label="Version Comparison">
+        <div class="section-head card">
+          <div>
+            <h2>Version Comparison: Taktik v1 vs Taktik v2</h2>
+            <p id="compare-subtitle" class="muted-note">
+              Evaluated against the same 3 opponents (Sprint Volume, Marge Margin, Ledger Value) on fixed seeds: alpha-01, cobalt-19, delta-42.
+            </p>
+          </div>
+          <div class="compare-kpis">
+            <div class="kpi-box">
+              <span class="meta-label">V1 TOTAL</span>
+              <strong id="cmp-v1-total" class="kpi-val">0</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="meta-label">V2 TOTAL</span>
+              <strong id="cmp-v2-total" class="kpi-val accent-text">0</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="meta-label">NET DELTA</span>
+              <strong id="cmp-delta-total" class="kpi-val pos-text">+0</strong>
+            </div>
+            <div class="kpi-box">
+              <span class="meta-label">CHANGED ORDERS</span>
+              <strong id="cmp-changed-count" class="kpi-val">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-grid">
+          <div class="card table-card">
+            <h3 class="card-subtitle">Per-Opponent Totals (X = Taktik, Y = Opponent)</h3>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Opponent</th>
+                  <th class="num">V1 Score</th>
+                  <th class="num">V2 Score</th>
+                  <th class="num">Delta</th>
+                  <th class="num">Wins</th>
+                </tr>
+              </thead>
+              <tbody id="compare-opp-tbody"></tbody>
+            </table>
+            <div class="compare-notes">
+              <div><strong>Taktik v1:</strong> Scales bid markup purely by remaining capacity ratio.</div>
+              <div><strong>Taktik v2:</strong> Adds <code>ordersLeft</code> capacity pacing, endgame spend-down, Seat B tie-shave, and unopposed ceiling exploit when opponent capacity &lt; size.</div>
+            </div>
+          </div>
+
+          <div class="card table-card diff-card">
+            <h3 class="card-subtitle">Orders Where Outcome Changed</h3>
+            <div class="diff-scroll">
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Seed / Order</th>
+                    <th>Opponent</th>
+                    <th>What Changed</th>
+                    <th class="num">Delta</th>
+                  </tr>
+                </thead>
+                <tbody id="compare-diff-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="dev-strip card">
+          <div class="dev-strip-sig">
+            <span class="meta-label">BOT INTERFACE</span>
+            <code>receiveVisibleStateReturnBid({ order, ceiling, size, cost, ownCapacity, opponentCapacity, ordersLeft, ownScore, opponentScore, seat, seed, orderIndex }) &rarr; int | null</code>
+          </div>
+          <div class="dev-strip-actions">
+            <button id="cmp-export-btn" class="btn btn-primary">Export Duel JSON</button>
+            <button id="cmp-import-btn" class="btn btn-ghost">Import Duel JSON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. DEVELOPER SCREEN -->
+      <section id="screen-developer" class="screen" aria-label="Developer">
+        <div class="dev-grid">
+          <article class="card dev-panel">
+            <h2>Bot Interface Contract</h2>
+            <p class="muted-note">
+              Every bot is a pure deterministic function receiving the visible auction state and returning an integer bid or <code>null</code> (pass).
+            </p>
+            <pre class="code-block"><code>// Named interface: receiveVisibleStateReturnBid(botFn, visibleState)
+export function myCustomBot(state) {
+  const {
+    order,            // 1..30
+    ceiling,          // 8..28
+    size,             // 1..5 capacity units
+    cost,             // 3 * size (strict lower bound: bid &gt; cost)
+    ownCapacity,      // 0..24 remaining in current playing
+    opponentCapacity, // 0..24 remaining in current playing
+    ordersLeft,       // 30..1 (inclusive of current order)
+    ownScore,         // current playing score
+    opponentScore,    // opponent playing score
+    seat,             // 'A' (tie priority) | 'B'
+    seed,             // duel seed string
+    orderIndex,       // 0..29
+  } = state;
+
+  if (ownCapacity &lt; size || ceiling &lt;= cost) return null;
+  return cost + 1; // valid integer in [cost + 1, ceiling] or null
+}</code></pre>
+            <div class="rules-summary-card">
+              <strong>Functions:</strong> <code>exportDuelLogJson(duel)</code> serializes the full deterministic 2-playing log; <code>importDuelLogJson(text)</code> parses, validates capacity/score invariants, and verifies <code>duelLogHash</code>.
+            </div>
+          </article>
+
+          <article class="card dev-panel">
+            <h2>Export &amp; Import Duel Log JSON</h2>
+            <div class="dev-actions">
+              <button id="dev-refresh-btn" class="btn btn-ghost">Load Active Duel JSON</button>
+              <button id="dev-download-btn" class="btn btn-primary">Download .json</button>
+              <button id="dev-copy-btn" class="btn btn-ghost">Copy JSON</button>
+              <label class="btn btn-ghost file-btn">
+                Upload .json
+                <input id="dev-file-input" type="file" accept=".json,application/json" hidden />
+              </label>
+              <button id="dev-import-btn" class="btn btn-accent">Import &amp; Verify Hash</button>
+            </div>
+            <div id="dev-status" class="dev-status">Ready — active duel hash verified.</div>
+            <textarea id="dev-json-area" class="json-area" spellcheck="false"></textarea>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
